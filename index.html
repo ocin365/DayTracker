@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DAYMARK</title>
+    <link rel="manifest" href="manifest.json">
+    <style>
+        * { box-sizing: border-box; }
+        body { 
+            background: #0d0d0d; 
+            color: #ffffff; 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; 
+            margin: 0; 
+            padding: 40px 20px; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+        }
+        .container { width: 100%; max-width: 380px; }
+        h1 { text-align: center; margin: 0; font-size: 28px; letter-spacing: 1px; font-weight: 600;}
+        .subtitle { text-align: center; font-size: 10px; color: #555; letter-spacing: 4px; margin-top: 5px; margin-bottom: 35px; }
+        
+        .input-group { display: flex; flex-direction: column; gap: 12px; margin-bottom: 35px; }
+        input { 
+            background: #141414; 
+            border: 1px solid #222; 
+            color: #ccc; 
+            padding: 14px 16px; 
+            font-size: 14px; 
+            border-radius: 2px; 
+            width: 100%; 
+            outline: none;
+        }
+        input:focus { border-color: #444; }
+        
+        .row { display: flex; gap: 12px; }
+        .row input { flex: 2; }
+        button { 
+            flex: 1.2; 
+            background: #e6e6e6; 
+            color: #000; 
+            border: none; 
+            font-size: 11px; 
+            font-weight: 700; 
+            letter-spacing: 1.5px; 
+            border-radius: 2px; 
+            cursor: pointer; 
+        }
+        button:active { background: #ccc; }
+
+        .stats { 
+            display: flex; 
+            justify-content: space-between; 
+            margin-bottom: 35px; 
+            border-top: 1px solid #222; 
+            border-bottom: 1px solid #222; 
+            padding: 20px 0; 
+        }
+        .stat-box { display: flex; flex-direction: column; align-items: center; flex: 1; }
+        .stat-box:not(:last-child) { border-right: 1px solid #222; }
+        .stat-num { font-size: 32px; font-weight: 600; margin-bottom: 4px; }
+        .stat-label { font-size: 9px; color: #555; letter-spacing: 2px; }
+        
+        .project-label { 
+            text-align: center; 
+            font-size: 10px; 
+            color: #666; 
+            letter-spacing: 3px; 
+            margin-bottom: 25px; 
+            text-transform: uppercase; 
+        }
+
+        .grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; }
+        .box { 
+            background: #161616; 
+            aspect-ratio: 1; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            font-size: 10px; 
+            color: #333; 
+            cursor: pointer; 
+            user-select: none;
+            border-radius: 2px;
+            transition: background 0.2s, color 0.2s;
+        }
+        .box.done { background: #e6e6e6; color: #000; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>DAYMARK</h1>
+        <div class="subtitle">VISUAL DAY TRACKER</div>
+
+        <div class="input-group">
+            <input type="text" id="projectName" placeholder="Project 1">
+            <div class="row">
+                <input type="number" id="totalDays" placeholder="365" min="1" max="10000">
+                <button onclick="generateProject()">GENERATE</button>
+            </div>
+        </div>
+
+        <div class="stats">
+            <div class="stat-box">
+                <div class="stat-num" id="statTotal">0</div>
+                <div class="stat-label">TOTAL</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-num" id="statDone">0</div>
+                <div class="stat-label">DONE</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-num" id="statLeft">0</div>
+                <div class="stat-label">LEFT</div>
+            </div>
+        </div>
+
+        <div class="project-label" id="displayProjectName">PROJECT 1</div>
+        <div class="grid" id="gridContainer"></div>
+    </div>
+
+    <script>
+        let projectData = { name: 'Project 1', total: 365, doneDays: [] };
+
+        function init() {
+            const saved = localStorage.getItem('daymark_data');
+            if (saved) {
+                projectData = JSON.parse(saved);
+                document.getElementById('projectName').value = projectData.name;
+                document.getElementById('totalDays').value = projectData.total;
+            }
+            renderApp();
+            
+            // Register PWA Service Worker
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('sw.js').catch(err => console.log('SW registration failed:', err));
+            }
+        }
+
+        function generateProject() {
+            const name = document.getElementById('projectName').value || 'Project 1';
+            const total = parseInt(document.getElementById('totalDays').value) || 365;
+            
+            projectData = { name: name, total: total, doneDays: [] };
+            saveData();
+            renderApp();
+        }
+
+        function toggleDay(index) {
+            const doneIndex = projectData.doneDays.indexOf(index);
+            if (doneIndex > -1) {
+                projectData.doneDays.splice(doneIndex, 1); // Untick
+            } else {
+                projectData.doneDays.push(index); // Tick
+            }
+            saveData();
+            renderApp();
+        }
+
+        function saveData() {
+            localStorage.setItem('daymark_data', JSON.stringify(projectData));
+        }
+
+        function renderApp() {
+            document.getElementById('displayProjectName').innerText = projectData.name;
+            document.getElementById('statTotal').innerText = projectData.total;
+            document.getElementById('statDone').innerText = projectData.doneDays.length;
+            document.getElementById('statLeft').innerText = projectData.total - projectData.doneDays.length;
+
+            const grid = document.getElementById('gridContainer');
+            grid.innerHTML = '';
+            
+            for (let i = 1; i <= projectData.total; i++) {
+                const box = document.createElement('div');
+                box.className = 'box';
+                if (projectData.doneDays.includes(i)) box.classList.add('done');
+                box.innerText = i;
+                box.onclick = () => toggleDay(i);
+                grid.appendChild(box);
+            }
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
